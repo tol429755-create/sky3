@@ -1,0 +1,222 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+local screenGui = script.Parent.Parent
+local guiFrame = script.Parent
+
+local koro2Image = screenGui:FindFirstChild("koro2")
+local skytrollButton = guiFrame:FindFirstChild("skytroll")
+local karneezImage = guiFrame:FindFirstChild("karneez")
+local trollButton = guiFrame:FindFirstChild("trool gu")
+local flyButton = guiFrame:FindFirstChild("fly")
+
+if not koro2Image then warn("Не найдена картинка 'koro2'!") end
+if not skytrollButton then warn("Не найдена кнопка 'skytroll'!") end
+if not karneezImage then warn("Не найдена картинка 'karneez'!") end
+if not trollButton then warn("Не найдена кнопка 'trool gu'!") end
+if not flyButton then warn("Не найдена кнопка 'fly'!") end
+
+local guiVisible = true
+
+local function toggleGui()
+	guiVisible = not guiVisible
+	guiFrame.Visible = guiVisible
+end
+
+if koro2Image then
+	koro2Image.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			toggleGui()
+		end
+	end)
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.K then
+		toggleGui()
+	end
+end)
+
+local function changeSky()
+	if not karneezImage then return end
+	
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if not sky then
+		sky = Instance.new("Sky")
+		sky.Parent = Lighting
+	end
+	
+	local imageId = karneezImage.Image
+	
+	sky.SkyboxBk = imageId
+	sky.SkyboxDn = imageId
+	sky.SkyboxFt = imageId
+	sky.SkyboxLf = imageId
+	sky.SkyboxRt = imageId
+	sky.SkyboxUp = imageId
+	
+	print("Небо изменено на karneez image!")
+end
+
+if skytrollButton then
+	skytrollButton.MouseButton1Click:Connect(changeSky)
+end
+
+local function changeFloorColor()
+	local floor = workspace:FindFirstChild("Baseplate")
+	
+	if floor and floor:IsA("BasePart") then
+		floor.Color = Color3.new(1, 0, 0)
+		print("Пол изменён на красный!")
+	else
+		warn("Не найден пол (Baseplate)!")
+	end
+end
+
+if trollButton then
+	trollButton.MouseButton1Click:Connect(changeFloorColor)
+end
+
+local flying = false
+local flySpeed = 50
+local bodyVelocity = nil
+local bodyGyro = nil
+
+local function toggleFly()
+	local character = player.Character
+	if not character then return end
+
+	local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+	if not humanoidRootPart or not humanoid then return end
+
+	if flying then
+		flying = false
+
+		if bodyVelocity then
+			bodyVelocity:Destroy()
+			bodyVelocity = nil
+		end
+
+		if bodyGyro then
+			bodyGyro:Destroy()
+			bodyGyro = nil
+		end
+
+		humanoid.PlatformStand = false
+		flyButton.Text = "Fly"
+		flyButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	else
+		flying = true
+
+		bodyVelocity = Instance.new("BodyVelocity")
+		bodyVelocity.Name = "FlyVelocity"
+		bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+		bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+		bodyVelocity.Parent = humanoidRootPart
+
+		bodyGyro = Instance.new("BodyGyro")
+		bodyGyro.Name = "FlyGyro"
+		bodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+		bodyGyro.P = 10000
+		bodyGyro.CFrame = humanoidRootPart.CFrame
+		bodyGyro.Parent = humanoidRootPart
+
+		humanoid.PlatformStand = true
+		flyButton.Text = "Stop Fly"
+		flyButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+	end
+end
+
+if flyButton then
+	flyButton.MouseButton1Click:Connect(toggleFly)
+end
+
+RunService.RenderStepped:Connect(function()
+	if not flying then return end
+
+	local character = player.Character
+	if not character then return end
+
+	local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+	if not humanoidRootPart then return end
+
+	local camera = workspace.CurrentCamera
+	local moveDirection = Vector3.new(0, 0, 0)
+
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+		moveDirection = moveDirection + camera.CFrame.LookVector
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+		moveDirection = moveDirection - camera.CFrame.LookVector
+	end
+
+	if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+		moveDirection = moveDirection - camera.CFrame.RightVector
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+		moveDirection = moveDirection + camera.CFrame.RightVector
+	end
+
+	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+		moveDirection = moveDirection + Vector3.new(0, 1, 0)
+	end
+
+	if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+		moveDirection = moveDirection - Vector3.new(0, 1, 0)
+	end
+
+	if moveDirection.Magnitude > 0 then
+		moveDirection = moveDirection.Unit * flySpeed
+	end
+
+	if bodyVelocity then
+		bodyVelocity.Velocity = moveDirection
+	end
+
+	if bodyGyro then
+		bodyGyro.CFrame = camera.CFrame
+	end
+end)
+
+local dragging = false
+local dragInput = nil
+local dragStart = nil
+local startPos = nil
+
+local function update(input)
+	local delta = input.Position - dragStart
+	guiFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+guiFrame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = guiFrame.Position
+		
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+guiFrame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and dragInput then
+		update(input)
+	end
+end
+
